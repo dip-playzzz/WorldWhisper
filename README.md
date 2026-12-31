@@ -6,7 +6,8 @@ A diary your Minecraft world writes for you. Native mod for Minecraft Bedrock on
 - **Biome diary:** records the first time you reach each biome, with position and dimension.
 - **Memories:** save the spot you are standing on; delete it by number.
 - **Milestones:** first Nether visit, first End visit, first memory.
-- **Atlas:** an on-screen panel listing biomes, memories and milestones.
+- **Living Atlas:** an on-screen journal with Overview, Biomes, Memories, Timeline and Milestones.
+- **On-screen buttons:** ATL opens or closes the atlas, TAB changes section, PG turns the page.
 - Separate data for each local world. Nothing is uploaded.
 
 ## Requirements
@@ -25,7 +26,7 @@ Open Mod Menu > WorldWhisper.
 | --- | --- |
 | Save Memory Button | Saves your current position |
 | Atlas Visible | Shows or hides the atlas |
-| Atlas Next Page Button | Cycles through the atlas pages |
+| Atlas Next Section Button | Changes the atlas section |
 | Delete Memory Number | The N in "Memory N" |
 | Delete Memory Button | Deletes that memory. There is no undo |
 
@@ -37,8 +38,8 @@ Open Mod Menu > WorldWhisper.
 Push to GitHub and run the **Build** workflow. It uses xmake and NDK r28c and uploads `WorldWhisper.mcmod`.
 
 ## Test status
-0.1.0 was tested on a device: biome recording, memories, restart persistence, Nether and End.
-The 0.2.0 atlas, deletion and milestones have not been tested yet.
+Tested on a device up to 0.2.0: biome recording, memories, restart persistence, Nether, End, milestones and the atlas pages.
+The 1.0.0 Living Atlas, its buttons and the loading delay have not been tested yet.
 
 ## Known limits
 - Local worlds only; servers and Realms are not recorded.

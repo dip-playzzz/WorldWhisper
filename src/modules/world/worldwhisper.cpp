@@ -90,7 +90,7 @@ void WorldWhisperModule::saveConfig(nlohmann::json& j) {
     Module::saveConfig(j);
     j["saveMemoryButton"] = false;
     j["atlasVisible"] = mAtlasVisible;
-    j["atlasNextPageButton"] = false;
+    j["atlasNextSectionButton"] = false;
     j["deleteMemoryNumber"] = mDeleteNumber;
     j["deleteMemoryButton"] = false;
 }
@@ -113,6 +113,7 @@ void WorldWhisperModule::onInit() {
             mLevel = nullptr;
             mWorldId.clear();
             mReady = mHasLast = false;
+            mSeenDimension = -1;
             mAtlasDirty = true;
             return;
         }
@@ -121,6 +122,7 @@ void WorldWhisperModule::onInit() {
         mWorldId = *event.levelId;
         mWorldName = event.levelName ? *event.levelName : std::string{};
         mReady = mHasLast = false;
+        mSeenDimension = -1;
         mAtlasDirty = true;
         worldwhisper::diag::log("world loaded: '%s'", mWorldName.c_str());
     });
@@ -159,6 +161,14 @@ void WorldWhisperModule::onTick(void* actor) {
         worldwhisper::diag::logOnce("biome-name", "biome name unreadable: layout may not match this version");
         return;
     }
+    if (dimensionId != mSeenDimension) {
+        mSeenDimension = dimensionId;
+        mSettled = 0;
+        mHasLast = false;
+    }
+    const bool sameBiome = name == mSeenBiome;
+    mSeenBiome = name;
+    if (++mSettled < 5 || !sameBiome || (dimensionId == 1 && block[1] < 0)) return;
     mLast = {block[0], block[1], block[2], dimensionId, name};
     mHasLast = true;
 
@@ -232,6 +242,16 @@ void WorldWhisperModule::upgrade() {
     const bool old = mData.value("version", 1) < 2;
     if (!mData.contains("milestones") || !mData["milestones"].is_object()) mData["milestones"] = nlohmann::json::object();
 
+    bool cleaned = false;
+    std::vector<std::string> impossible;
+    for (auto& [key, biome] : mData["biomes"].items()) {
+        if (key.rfind("1/", 0) == 0 && biome.value("y", 0) < 0) impossible.push_back(key);
+    }
+    for (const auto& key : impossible) {
+        mData["biomes"].erase(key);
+        cleaned = true;
+    }
+
     int next = mData.value("nextMemory", 1);
     for (auto& memory : mData["memories"]) {
         int number = memory.value("number", 0);
@@ -250,7 +270,7 @@ void WorldWhisperModule::upgrade() {
         if (key.rfind("2/", 0) == 0) addMilestone("firstEnd", when);
     }
 
-    if (!old) return;
+    if (!old && !cleaned) return;
     std::error_code error;
     std::filesystem::copy_file(mFile, mFile + ".bak", std::filesystem::copy_options::skip_existing, error);
     mData["version"] = 2;
@@ -286,44 +306,132 @@ void WorldWhisperModule::deleteMemory() {
 
 void WorldWhisperModule::buildAtlas() {
     mLines.clear();
-    if (!mAtlasVisible || !mReady) return;
-    std::vector<std::string> pages[3];
+    if (!mAtlasVisible) return;
+    if (!mReady) {
+        mLines = {"Living Atlas", "Join a local world to open your journal"};
+        return;
+    }
+    static constexpr const char* Sections[5]{"Overview", "Biomes", "Memories", "Timeline", "Milestones"};
+    std::vector<std::string> rows;
     try {
-        for (auto& [key, biome] : mData["biomes"].items()) {
-            const auto slash = key.find('/');
-            if (slash == std::string::npos) continue;
-            pages[0].push_back(shortBiome(key.substr(slash + 1)) + " - " +
-                               dimensionName(std::atoi(key.c_str())) + " - " + place(biome));
-        }
-        for (const auto& memory : mData["memories"]) {
-            pages[1].push_back(memory.value("title", std::string("Memory")) + " - " +
-                shortBiome(memory.value("biome", std::string{})) + " - " +
-                dimensionName(memory.value("dimension", 0)) + " - " + place(memory));
-        }
+        const auto& biomes = mData["biomes"];
+        const auto& memories = mData["memories"];
         const auto& milestones = mData["milestones"];
-        pages[2].push_back(std::string(milestones.contains("firstNether") ? "[x]" : "[ ]") + " First Nether visit");
-        pages[2].push_back(std::string(milestones.contains("firstEnd") ? "[x]" : "[ ]") + " First End visit");
-        pages[2].push_back(std::string(milestones.contains("firstMemory") ? "[x]" : "[ ]") + " First memory");
+        std::vector<std::pair<long long, std::string>> events;
+        std::vector<std::pair<long long, std::string>> found;
+        std::vector<std::pair<long long, std::string>> saved;
+        int perDimension[3]{};
+        for (auto& [key, biome] : biomes.items()) {
+            const int dimension = std::clamp(std::atoi(key.c_str()), 0, 2);
+            const auto name = shortBiome(key.substr(key.find('/') + 1));
+            const auto when = biome.value("discoveredAt", 0LL);
+            ++perDimension[dimension];
+            found.emplace_back(when, name + " - " + dimensionName(dimension) + " - " + place(biome));
+            events.emplace_back(when, "Discovered " + name);
+        }
+        for (const auto& memory : memories) {
+            const auto title = memory.value("title", std::string("Memory"));
+            const auto when = memory.value("createdAt", 0LL);
+            saved.emplace_back(when, title + " - " + shortBiome(memory.value("biome", std::string{})) + " - " +
+                dimensionName(memory.value("dimension", 0)) + " - " + place(memory));
+            events.emplace_back(when, "Saved " + title);
+        }
+        static constexpr const char* Keys[3]{"firstNether", "firstEnd", "firstMemory"};
+        static constexpr const char* Names[3]{"First Nether visit", "First End visit", "First memory"};
+        int reached = 0;
+        for (int i = 0; i < 3; ++i) {
+            if (!milestones.contains(Keys[i])) continue;
+            ++reached;
+            events.emplace_back(milestones.value(Keys[i], 0LL), Names[i]);
+        }
+        const auto newestFirst = [](auto& list) {
+            std::stable_sort(list.begin(), list.end(), [](const auto& a, const auto& b) { return a.first > b.first; });
+        };
+        newestFirst(events);
+        newestFirst(found);
+        newestFirst(saved);
+
+        if (mSection == 0) {
+            rows.push_back(mWorldName.substr(0, 40));
+            rows.push_back("Biomes: " + std::to_string(found.size()) + "  (Overworld " + std::to_string(perDimension[0]) +
+                ", Nether " + std::to_string(perDimension[1]) + ", End " + std::to_string(perDimension[2]) + ")");
+            rows.push_back("Memories: " + std::to_string(saved.size()) + "    Milestones: " + std::to_string(reached) + "/3");
+            rows.push_back("Recently:");
+            for (std::size_t i = 0; i < events.size() && i < 4; ++i) rows.push_back(events[i].second);
+        } else if (mSection == 1) {
+            for (const auto& entry : found) rows.push_back(entry.second);
+        } else if (mSection == 2) {
+            for (const auto& entry : saved) rows.push_back(entry.second);
+        } else if (mSection == 3) {
+            for (const auto& [when, text] : events) {
+                const std::time_t time = static_cast<std::time_t>(when);
+                std::tm local{};
+                char date[32]{};
+                if (localtime_r(&time, &local)) std::strftime(date, sizeof(date), "%d %b %H:%M", &local);
+                rows.push_back(std::string(date) + "  " + text);
+            }
+        } else {
+            for (int i = 0; i < 3; ++i)
+                rows.push_back(std::string(milestones.contains(Keys[i]) ? "[x] " : "[ ] ") + Names[i]);
+        }
     } catch (const nlohmann::json::exception&) {
-        mLines = {"WorldWhisper: a saved record is damaged"};
+        mLines = {"Living Atlas", "A saved record is damaged"};
         return;
     }
 
     constexpr std::size_t PerPage = 8;
-    static constexpr const char* Titles[3]{"Biomes", "Memories", "Milestones"};
-    int total = 0;
-    for (const auto& page : pages) total += static_cast<int>(std::max<std::size_t>(1, (page.size() + PerPage - 1) / PerPage));
-    int wanted = mAtlasPage % total;
-    for (int section = 0; section < 3; ++section) {
-        const auto count = static_cast<int>(std::max<std::size_t>(1, (pages[section].size() + PerPage - 1) / PerPage));
-        if (wanted >= count) { wanted -= count; continue; }
-        mLines.push_back(std::string("WorldWhisper Atlas - ") + Titles[section] + " " +
-                         std::to_string(wanted + 1) + "/" + std::to_string(count));
-        for (std::size_t i = wanted * PerPage; i < pages[section].size() && i < (wanted + 1) * PerPage; ++i)
-            mLines.push_back(pages[section][i]);
-        if (pages[section].empty()) mLines.push_back("Nothing yet");
-        return;
+    const auto pages = std::max<std::size_t>(1, (rows.size() + PerPage - 1) / PerPage);
+    const auto page = static_cast<std::size_t>(mAtlasPage) % pages;
+    mLines.push_back(std::string("Living Atlas  |  ") + Sections[mSection] + "  |  page " +
+                     std::to_string(page + 1) + "/" + std::to_string(pages));
+    for (std::size_t i = page * PerPage; i < rows.size() && i < (page + 1) * PerPage; ++i) mLines.push_back(rows[i]);
+    if (rows.empty()) mLines.push_back("This page of your journal is still blank");
+}
+
+// Buttons: 0 opens or closes the atlas, 1 changes section, 2 turns the page.
+void WorldWhisperModule::registerButtons() {
+    static constexpr const char* Ids[3]{"worldwhisper.atlas", "worldwhisper.section", "worldwhisper.page"};
+    static constexpr const char* Names[3]{"Living Atlas", "Atlas Section", "Atlas Page"};
+    static constexpr const char* Labels[3]{"ATL", "TAB", "PG"};
+    for (int i = 0; i < 3; ++i) {
+        mPressed[i] = false;
+        const bool ok = pl::modmenu::ButtonBuilder(Ids[i], Names[i])
+            .moduleId(moduleId)
+            .modId(bedrocktools::core::Runtime::get().modId())
+            .label(Labels[i])
+            .behavior(pl::modmenu::ButtonBehavior::Toggle)
+            .defaultVisible(true)
+            .stylePreset(pl::modmenu::ButtonStylePreset::Accent)
+            .onEvent([this, i](std::string_view, pl::modmenu::ButtonEvent event, float value) {
+                if (event != pl::modmenu::ButtonEvent::StateChanged) return;
+                std::lock_guard lock(mMutex);
+                const bool pressed = value > 0.5f;
+                if (pressed == mPressed[i]) return;
+                mPressed[i] = pressed;
+                if (i == 0) {
+                    mAtlasVisible = !mAtlasVisible;
+                } else if (i == 1) {
+                    mSection = (mSection + 1) % 5;
+                    mAtlasPage = 0;
+                } else {
+                    ++mAtlasPage;
+                }
+                mAtlasDirty = true;
+            })
+            .registerButton();
+        if (!ok) worldwhisper::diag::log("button registration failed: %s", Ids[i]);
     }
+}
+
+void WorldWhisperModule::removeButtons() {
+    pl::modmenu::unregisterButton("worldwhisper.atlas");
+    pl::modmenu::unregisterButton("worldwhisper.section");
+    pl::modmenu::unregisterButton("worldwhisper.page");
+}
+
+void WorldWhisperModule::onMenuRegistered() {
+    mMenuReady = true;
+    if (enabled) registerButtons();
 }
 
 void WorldWhisperModule::onFrame() {
@@ -338,21 +446,21 @@ void WorldWhisperModule::onFrame() {
     std::vector<PLModMenu_DrawCommand> commands;
     PLModMenu_DrawCommand background{};
     background.type = PL_DRAW_RECT_FILLED;
-    background.x = 40.0f;
+    background.x = 240.0f;
     background.y = 90.0f;
-    background.w = 680.0f;
+    background.w = 860.0f;
     background.h = 24.0f + 34.0f * static_cast<float>(mLines.size());
-    background.color = 0xD02B2117U;
+    background.color = 0xF0E8D9B5U;
     commands.push_back(background);
     for (std::size_t i = 0; i < mLines.size(); ++i) {
         PLModMenu_DrawCommand text{};
         text.type = PL_DRAW_TEXT;
-        text.x = 56.0f;
+        text.x = 264.0f;
         text.y = 102.0f + 34.0f * static_cast<float>(i);
-        text.w = 650.0f;
+        text.w = 812.0f;
         text.h = 30.0f;
         text.size = i == 0 ? 26.0f : 22.0f;
-        text.color = i == 0 ? 0xFFF2D58AU : 0xFFF4EBD9U;
+        text.color = i == 0 ? 0xFF2F5D3AU : 0xFF3B2A1AU;
         text.text = mLines[i].c_str();
         commands.push_back(text);
     }
@@ -361,18 +469,22 @@ void WorldWhisperModule::onFrame() {
 
 void WorldWhisperModule::onDisable() {
     submitDrawCommands(moduleId, {});
+    if (mMenuReady) removeButtons();
 }
 
 void WorldWhisperModule::onEnable() {
     mAtlasDirty = true;
+    if (mMenuReady) registerButtons();
 }
 
 bool WorldWhisperModule::onMenuConfigChanged(std::string_view key, std::string_view value) {
     std::lock_guard lock(mMutex);
     if (key == "atlasVisible") {
         mAtlasVisible = value == "true";
-    } else if (key == "atlasNextPageButton") {
-        ++mAtlasPage;
+    } else if (key == "atlasNextSectionButton") {
+        ++mSection;
+        mSection %= 5;
+        mAtlasPage = 0;
     } else if (key == "deleteMemoryNumber") {
         mDeleteNumber = std::atoi(std::string(value).c_str());
     } else if (key == "saveMemoryButton" || key == "deleteMemoryButton") {

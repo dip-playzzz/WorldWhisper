@@ -8,7 +8,7 @@ namespace bedrocktools {
 inline constexpr std::string_view Name = "WorldWhisper";
 inline constexpr std::string_view Author = "dip-playzzz";
 inline constexpr std::string_view Description = "Exploration memory for your Minecraft worlds.";
-inline constexpr std::string_view Version = "0.2.0";
+inline constexpr std::string_view Version = "1.0.0";
 inline constexpr std::uint32_t SdkVersion = 1;
 inline constexpr std::string_view RuntimeLibrary = "libWorldWhisper.so";
 

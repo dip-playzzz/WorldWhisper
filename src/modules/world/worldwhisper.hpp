@@ -17,6 +17,7 @@ public:
     void onFrame() override;
     void onEnable() override;
     void onDisable() override;
+    void onMenuRegistered() override;
 
 private:
     struct Snapshot {
@@ -32,6 +33,8 @@ private:
     void saveMemory();
     void deleteMemory();
     void buildAtlas();
+    void registerButtons();
+    void removeButtons();
 
     std::mutex mMutex;
     std::string mWorldId;
@@ -48,4 +51,10 @@ private:
     int mAtlasPage = 0;
     int mDeleteNumber = 0;
     std::vector<std::string> mLines;
+    bool mMenuReady = false;
+    bool mPressed[3]{};
+    int mSection = 0;
+    int mSettled = 0;
+    int mSeenDimension = -1;
+    std::string mSeenBiome;
 };
