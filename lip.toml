@@ -1,0 +1,17 @@
+format = 4
+id = "github.com/dip-playzzz/WorldWhisper"
+version = "1.1.0"
+
+[info]
+name = "WorldWhisper"
+description = "A diary for your Minecraft world: remembers the biomes you discover and the places you save."
+tags = ["utility", "exploration"]
+logo = "https://raw.githubusercontent.com/dip-playzzz/WorldWhisper/v1.1.0/assets/icon.png"
+
+[[variants.""]]
+side = "client"
+platform = "android-arm64"
+
+[[variants."".assets]]
+type = "mcmod"
+urls = ["https://{{id}}/releases/download/v{{version}}/WorldWhisper.mcmod"]

@@ -6,8 +6,8 @@ A diary your Minecraft world writes for you. Native mod for Minecraft Bedrock on
 - **Biome diary:** records the first time you reach each biome, with position and dimension.
 - **Memories:** save the spot you are standing on; delete it by number.
 - **Milestones:** first Nether visit, first End visit, first memory.
-- **Living Atlas:** an on-screen journal with Overview, Biomes, Memories, Timeline and Milestones.
-- **On-screen buttons:** ATL opens or closes the atlas, TAB changes section, PG turns the page.
+- **Living Atlas:** a draggable diary with Overview, Biomes, Memories, Timeline and Milestones.
+- **One button:** a book icon opens or closes the diary. Bookmarks change section and arrows turn pages. Drag the icon, or drag the diary by its top edge.
 - Separate data for each local world. Nothing is uploaded.
 
 ## Requirements
@@ -26,12 +26,13 @@ Open Mod Menu > WorldWhisper.
 | --- | --- |
 | Save Memory Button | Saves your current position |
 | Atlas Visible | Shows or hides the atlas |
-| Atlas Next Section Button | Changes the atlas section |
 | Delete Memory Number | The N in "Memory N" |
 | Delete Memory Button | Deletes that memory. There is no undo |
 
 ## Data and log
-- One JSON file per world, in the `worlds` folder of the mod's data directory. When a 0.1.0 save is upgraded, a `.bak` copy is kept.
+- One JSON file per world, in `Android/media/org.levimc.launcher/WorldWhisper/worlds`.
+- Android normally deletes this folder when the launcher is uninstalled. Copy it elsewhere first, or keep app data if the uninstall dialog offers it.
+- Saves from 1.0.0 are copied over when you open the world; the originals stay. `.prev` holds the previous save and is used if the main file is damaged.
 - `worldwhisper.log` is in the mod's config folder.
 
 ## Build
@@ -39,7 +40,7 @@ Push to GitHub and run the **Build** workflow. It uses xmake and NDK r28c and up
 
 ## Test status
 Tested on a device up to 0.2.0: biome recording, memories, restart persistence, Nether, End, milestones and the atlas pages.
-The 1.0.0 Living Atlas, its buttons and the loading delay have not been tested yet.
+The 1.1.0 diary, its touch controls and dragging have not been tested on a device yet.
 
 ## Known limits
 - Local worlds only; servers and Realms are not recorded.

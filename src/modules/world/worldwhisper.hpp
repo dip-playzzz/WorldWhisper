@@ -1,6 +1,9 @@
 #pragma once
 
+#include "diary_layout.hpp"
+#include "diary_storage.hpp"
 #include "modules/Module.hpp"
+#include "modules/ModuleRegistry.hpp"
 #include <bedrocktools/events/EventBus.hpp>
 #include <atomic>
 #include <mutex>
@@ -17,7 +20,7 @@ public:
     void onFrame() override;
     void onEnable() override;
     void onDisable() override;
-    void onMenuRegistered() override;
+    bool showInLegacyMenu(std::string_view key) const override;
 
 private:
     struct Snapshot {
@@ -29,12 +32,15 @@ private:
     void onTick(void* player);
     bool write();
     void upgrade();
+    void openSave();
     bool addMilestone(const char* key, long long when);
     void saveMemory();
     void deleteMemory();
     void buildAtlas();
-    void registerButtons();
-    void removeButtons();
+    void registerTouch();
+    bool onTouch(int action, int pointer, float x, float y);
+    static bool touchThunk(int action, int pointer, float x, float y);
+    void draw();
 
     std::mutex mMutex;
     std::string mWorldId;
@@ -45,14 +51,21 @@ private:
     Snapshot mLast;
     bool mHasLast = false;
     bool mReady = false;
+    bool mFailed = false;  // this world's save cannot be used; do not retry every second
+    bool mInMedia = false;
+    std::string mProblem;
     unsigned mTicks = 0;
     bool mAtlasVisible = false;
     std::atomic<bool> mAtlasDirty = true;
     int mAtlasPage = 0;
     int mDeleteNumber = 0;
     std::vector<std::string> mLines;
-    bool mMenuReady = false;
-    bool mPressed[3]{};
+    worldwhisper::diary::Gesture mGesture;
+    worldwhisper::diary::Place mBook{0.5f, 0.5f};
+    worldwhisper::diary::Place mButton{0.95f, 0.45f};
+    std::vector<PLModMenu_DrawCommand> mCommands;
+    float mScreenW = 0, mScreenH = 0;
+    bool mShown = false;  // something of ours is on screen
     int mSection = 0;
     int mSettled = 0;
     int mSeenDimension = -1;
