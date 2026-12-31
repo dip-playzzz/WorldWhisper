@@ -2,8 +2,10 @@
 
 #include "modules/Module.hpp"
 #include <bedrocktools/events/EventBus.hpp>
+#include <atomic>
 #include <mutex>
 #include <string>
+#include <vector>
 
 class WorldWhisperModule : public Module {
 public:
@@ -11,6 +13,10 @@ public:
     void onInit() override;
     bool onMenuConfigChanged(std::string_view key, std::string_view value) override;
     void saveConfig(nlohmann::json& j) override;
+    void loadConfig(const nlohmann::json& j) override;
+    void onFrame() override;
+    void onEnable() override;
+    void onDisable() override;
 
 private:
     struct Snapshot {
@@ -21,6 +27,11 @@ private:
 
     void onTick(void* player);
     bool write();
+    void upgrade();
+    bool addMilestone(const char* key, long long when);
+    void saveMemory();
+    void deleteMemory();
+    void buildAtlas();
 
     std::mutex mMutex;
     std::string mWorldId;
@@ -32,4 +43,9 @@ private:
     bool mHasLast = false;
     bool mReady = false;
     unsigned mTicks = 0;
+    bool mAtlasVisible = false;
+    std::atomic<bool> mAtlasDirty = true;
+    int mAtlasPage = 0;
+    int mDeleteNumber = 0;
+    std::vector<std::string> mLines;
 };
