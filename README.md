@@ -6,8 +6,9 @@ A diary your Minecraft world writes for you. Native mod for Minecraft Bedrock on
 - **Biome diary:** records the first time you reach each biome, with position and dimension.
 - **Memories:** save the spot you are standing on; delete it by number.
 - **Milestones:** first Nether visit, first End visit, first memory.
-- **Living Atlas:** a draggable diary with Overview, Biomes, Memories, Timeline and Milestones.
-- **One button:** a book icon opens or closes the diary. Bookmarks change section and arrows turn pages. Drag the icon, or drag the diary by its top edge.
+- **Diary:** a draggable open book with Overview, Biomes, Memories, Timeline and Milestones bookmarks.
+- **Entries:** write a title and text with the keyboard, attach coordinates, star, edit, delete, filter and search.
+- **Book button:** opens or closes the diary. It can be dragged.
 - Separate data for each local world. Nothing is uploaded.
 
 ## Requirements
@@ -24,10 +25,7 @@ Open Mod Menu > WorldWhisper.
 
 | Setting | What it does |
 | --- | --- |
-| Save Memory Button | Saves your current position |
 | Atlas Visible | Shows or hides the atlas |
-| Delete Memory Number | The N in "Memory N" |
-| Delete Memory Button | Deletes that memory. There is no undo |
 
 ## Data and log
 - One JSON file per world, in `Android/media/org.levimc.launcher/WorldWhisper/worlds`.
@@ -40,11 +38,14 @@ Push to GitHub and run the **Build** workflow. It uses xmake and NDK r28c and up
 
 ## Test status
 Tested on a device up to 0.2.0: biome recording, memories, restart persistence, Nether, End, milestones and the atlas pages.
-The 1.1.0 diary, its touch controls and dragging have not been tested on a device yet.
+The 1.1.0 diary works on a device. The 1.2.0 book design, typing and server slots have not been tested yet.
+
+## Servers (new in 1.2.0, untested)
+Turn on **Record Servers** and set **Server Slot** (1 to 10) before joining. Use one slot per server; the mod cannot tell servers apart. Turn it off on servers that do not allow client mods.
 
 ## Known limits
-- Local worlds only; servers and Realms are not recorded.
-- No field notes, search, renaming or structure milestones yet.
+- Server diaries are chosen by slot, not detected. Lobbies and minigames on one server share a slot.
+- No chapters or structure milestones yet. Typing adds and deletes at the end of a field only.
 - Game updates can break the hooks and signatures.
 
 ## Credits and license

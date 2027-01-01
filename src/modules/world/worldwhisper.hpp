@@ -1,6 +1,7 @@
 #pragma once
 
-#include "diary_layout.hpp"
+#include "diary_ui.hpp"
+#include "launcher_abi.hpp"
 #include "diary_storage.hpp"
 #include "modules/Module.hpp"
 #include "modules/ModuleRegistry.hpp"
@@ -34,15 +35,25 @@ private:
     void upgrade();
     void openSave();
     bool addMilestone(const char* key, long long when);
-    void saveMemory();
-    void deleteMemory();
-    void buildAtlas();
-    void registerTouch();
+    void buildModel();
+    void saveEntry();
+    void toggleStar();
+    void deleteEntry();
+    void connectLauncher();
     bool onTouch(int action, int pointer, float x, float y);
+    bool onKey(int code, bool down);
+    bool onText(const std::string& text);
     static bool touchThunk(int action, int pointer, float x, float y);
-    void draw();
+    static bool keyThunk(int code, unsigned unicode, bool down);
+    static bool textThunk(const char* text, std::size_t size);
+    void hide();
+    void render();
 
     std::mutex mMutex;
+    bool mRecordServers = false;
+    bool mOnServer = false;  // mWorldId is a server slot, not a level id
+    int mServerSlot = 1;
+    void leaveWorld();
     std::string mWorldId;
     std::string mWorldName;
     void* mLevel = nullptr;
@@ -57,16 +68,18 @@ private:
     unsigned mTicks = 0;
     bool mAtlasVisible = false;
     std::atomic<bool> mAtlasDirty = true;
-    int mAtlasPage = 0;
-    int mDeleteNumber = 0;
-    std::vector<std::string> mLines;
+    worldwhisper::diary::State mView;
+    worldwhisper::diary::Model mModel;
+    worldwhisper::diary::Screen mScreen;
     worldwhisper::diary::Gesture mGesture;
     worldwhisper::diary::Place mBook{0.5f, 0.5f};
     worldwhisper::diary::Place mButton{0.95f, 0.45f};
-    std::vector<PLModMenu_DrawCommand> mCommands;
+    worldwhisper::launcher::Api mApi;
+    std::vector<worldwhisper::launcher::DrawCommand> mCommands;
     float mScreenW = 0, mScreenH = 0;
     bool mShown = false;  // something of ours is on screen
-    int mSection = 0;
+    bool mImages = false;
+    long long mLastTickMs = 0;
     int mSettled = 0;
     int mSeenDimension = -1;
     std::string mSeenBiome;

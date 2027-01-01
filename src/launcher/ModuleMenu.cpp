@@ -155,7 +155,10 @@ void registerModulesWithLauncher() {
                 } else {
                     int minVal = 0;
                     int maxVal = 200;
-                    if (kLower == "delayseconds" || kLower == "requeuedelayseconds") {
+                    if (kLower == "serverslot") {
+                        minVal = 1;
+                        maxVal = 10;
+                    } else if (kLower == "delayseconds" || kLower == "requeuedelayseconds") {
                         maxVal = 10;
                     } else if (kLower.find("cps") != std::string::npos) {
                         minVal = 1;
